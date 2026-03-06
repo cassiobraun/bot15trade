@@ -1,0 +1,46 @@
+    def __init__(
+        self,
+        host,
+        chain_id: int = None,
+        key: str = None,
+        creds: ApiCreds = None,
+        signature_type: int = None,
+        funder: str = None,
+        builder_config: BuilderConfig = None,
+    ):
+        """
+        Initializes the clob client
+        The client can be started in 3 modes:
+        1) Level 0: Requires only the clob host url
+                    Allows access to open CLOB endpoints
+
+        2) Level 1: Requires the host, chain_id and a private key.
+                    Allows access to L1 authenticated endpoints + all unauthenticated endpoints
+
+        3) Level 2: Requires the host, chain_id, a private key, and Credentials.
+                    Allows access to all endpoints
+        """
+        self.host = host[0:-1] if host.endswith("/") else host
+        self.chain_id = chain_id
+        self.signer = Signer(key, chain_id) if key else None
+        self.creds = creds
+        self.mode = self._get_client_mode()
+
+        if self.signer:
+            self.builder = OrderBuilder(
+                self.signer, sig_type=signature_type, funder=funder
+            )
+
+        self.builder_config = None
+        if builder_config:
+            self.builder_config = builder_config
+
+        # local cache
+        self.__tick_sizes = {}
+        self.__neg_risk = {}
+        self.__fee_rates = {}
+
+        # RFQ client
+        self.rfq = RfqClient(self)
+
+        self.logger = logging.getLogger(self.__class__.__name__)
